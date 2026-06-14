@@ -1,6 +1,6 @@
 services:
   hcp-mgmt:
-    build: .
+    image: ghcr.io/cn3y/hcp-mgmt:latest
     ports:
       - "8080:8080"
     volumes:
