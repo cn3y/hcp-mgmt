@@ -1,0 +1,311 @@
+package pages
+
+import (
+	"fmt"
+	"strconv"
+	"github.com/cn3y/hcp-mgmt/internal/model"
+	"github.com/cn3y/hcp-mgmt/internal/templates/layout"
+)
+
+templ RoundList(rounds []model.Round, players []model.Player, activePlayerID int64) {
+	@layout.Base("Runden") {
+		<div class="page">
+			<div class="page-header">
+				<h1 class="page-title">Runden</h1>
+				<a href="/rounds/new" class="btn btn--primary">+ Neue Runde</a>
+			</div>
+
+			if len(players) > 1 {
+				<div class="filter-bar">
+					for _, p := range players {
+						<a href={ templ.SafeURL(fmt.Sprintf("/rounds?player_id=%d", p.ID)) }
+							class={ "filter-chip", playerActiveClass(p.ID, activePlayerID) }>
+							{ p.Name }
+						</a>
+					}
+				</div>
+			}
+
+			if len(rounds) == 0 {
+				<p class="empty-hint">Noch keine Runden.</p>
+			} else {
+				<div class="table-wrapper">
+					<table class="scorecard">
+						<thead>
+							<tr>
+								<th>Datum</th>
+								<th>Platz</th>
+								<th class="text-center">Löcher</th>
+								<th class="text-right">SD</th>
+								<th class="text-center">Typ</th>
+							</tr>
+						</thead>
+						<tbody>
+							for _, r := range rounds {
+								<tr class={ roundRowClass(r.Type) }>
+									<td>
+										<a href={ templ.SafeURL(fmt.Sprintf("/rounds/%d", r.ID)) } class="table-link">
+											{ r.Date.Format("02.01.06") }
+										</a>
+									</td>
+									<td>{ r.CourseName } · { r.TeeName }</td>
+									<td class="text-center">{ strconv.Itoa(r.HolesPlayed) }</td>
+									<td class="text-right font-mono">
+										if r.ScoreDiff != nil {
+											{ fmt.Sprintf("%.1f", *r.ScoreDiff) }
+										} else {
+											–
+										}
+									</td>
+									<td class="text-center">
+										if r.Type == model.RoundTypeHCP {
+											<span class="badge badge--hcp">HCP</span>
+										} else {
+											<span class="badge badge--training">Training</span>
+										}
+									</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			}
+		</div>
+	}
+}
+
+func playerActiveClass(id, activeID int64) string {
+	if id == activeID {
+		return "filter-chip--active"
+	}
+	return ""
+}
+
+func roundRowClass(t model.RoundType) string {
+	if t == model.RoundTypeTraining {
+		return "row--training"
+	}
+	return ""
+}
+
+templ RoundForm(players []model.Player, courses []model.Course, tees []model.Tee, errMsg string) {
+	@layout.Base("Runde eintragen") {
+		<div class="page page--narrow">
+			<h1 class="page-title">Runde eintragen</h1>
+			if errMsg != "" {
+				<div class="alert alert--error">{ errMsg }</div>
+			}
+			<form method="POST" action="/rounds" class="form" id="round-form">
+				<div class="form-group">
+					<label class="form-label">Spieler</label>
+					<select class="form-select" name="player_id" required>
+						for _, p := range players {
+							<option value={ strconv.FormatInt(p.ID, 10) }>{ p.Name }</option>
+						}
+					</select>
+				</div>
+				<div class="form-group">
+					<label class="form-label">Datum</label>
+					<input class="form-input" type="date" name="date" required/>
+				</div>
+				<div class="form-group">
+					<label class="form-label">Rundentyp</label>
+					<div class="radio-group">
+						<label class="radio-label">
+							<input type="radio" name="type" value="hcp" checked/> HCP-relevant
+						</label>
+						<label class="radio-label">
+							<input type="radio" name="type" value="training"/> Trainingsrunde
+						</label>
+					</div>
+				</div>
+				<div class="form-group">
+					<label class="form-label">Platz</label>
+					<select class="form-select" name="course_id" id="course-select"
+						hx-get="/api/tees" hx-target="#tee-select-wrap" hx-trigger="change" hx-include="[name='course_id']">
+						<option value="">– Platz wählen –</option>
+						for _, c := range courses {
+							<option value={ strconv.FormatInt(c.ID, 10) }>{ c.Name }</option>
+						}
+					</select>
+				</div>
+				<div id="tee-select-wrap">
+					if len(tees) > 0 {
+						<div class="form-group">
+							<label class="form-label">Abschlag</label>
+							<select class="form-select" name="tee_id" required>
+								for _, t := range tees {
+									<option value={ strconv.FormatInt(t.ID, 10) }>
+										{ t.Name } ({ t.Gender }) – CR { fmt.Sprintf("%.1f", t.CourseRating) } / Slope { strconv.Itoa(t.SlopeRating) }
+									</option>
+								}
+							</select>
+						</div>
+					}
+				</div>
+				<div class="form-group">
+					<label class="form-label">Gespielte Löcher</label>
+					<div class="radio-group">
+						<label class="radio-label">
+							<input type="radio" name="holes_played" value="18" checked
+								hx-on:change="buildScoreInputs(18)"/> 18 Löcher
+						</label>
+						<label class="radio-label">
+							<input type="radio" name="holes_played" value="9"
+								hx-on:change="buildScoreInputs(9)"/> 9 Löcher
+						</label>
+					</div>
+				</div>
+
+				<div id="score-inputs">
+					@ScoreInputGrid(18)
+				</div>
+
+				<div class="form-actions">
+					<a href="/rounds" class="btn btn--ghost">Abbrechen</a>
+					<button type="submit" class="btn btn--primary">Runde speichern</button>
+				</div>
+			</form>
+		</div>
+		<script>
+			function buildScoreInputs(count) {
+				const grid = document.getElementById('score-inputs');
+				let html = '<div class="score-grid">';
+				for (let i = 1; i <= count; i++) {
+					html += `<div class="score-cell">
+						<label class="score-label">L${i}</label>
+						<input class="score-input" type="number" name="hole_${i}" min="1" max="15" required/>
+					</div>`;
+				}
+				html += '</div>';
+				grid.innerHTML = html;
+			}
+			// Init with 18
+			document.addEventListener('DOMContentLoaded', function() { buildScoreInputs(18); });
+		</script>
+	}
+}
+
+templ ScoreInputGrid(count int) {
+	<div class="score-grid">
+		for i := 1; i <= count; i++ {
+			<div class="score-cell">
+				<label class="score-label">L{ strconv.Itoa(i) }</label>
+				<input class="score-input" type="number" name={ fmt.Sprintf("hole_%d", i) } min="1" max="15" required/>
+			</div>
+		}
+	</div>
+}
+
+templ RoundDetail(round *model.Round, scores []model.HoleScore) {
+	@layout.Base(fmt.Sprintf("Runde %s", round.Date.Format("02.01.2006"))) {
+		<div class="page">
+			<div class="page-header">
+				<h1 class="page-title">{ round.Date.Format("02.01.2006") }</h1>
+				<div class="page-meta">
+					{ round.CourseName } · { round.TeeName }
+					if round.Type == model.RoundTypeHCP {
+						<span class="badge badge--hcp">HCP</span>
+					} else {
+						<span class="badge badge--training">Training</span>
+					}
+				</div>
+			</div>
+
+			<div class="stat-row">
+				<div class="stat">
+					<div class="stat__label">CR</div>
+					<div class="stat__value">{ fmt.Sprintf("%.1f", round.CourseRating) }</div>
+				</div>
+				<div class="stat">
+					<div class="stat__label">Slope</div>
+					<div class="stat__value">{ strconv.Itoa(round.SlopeRating) }</div>
+				</div>
+				<div class="stat">
+					<div class="stat__label">Par</div>
+					<div class="stat__value">{ strconv.Itoa(round.Par) }</div>
+				</div>
+				if round.ScoreDiff != nil {
+					<div class="stat">
+						<div class="stat__label">Score Diff.</div>
+						<div class="stat__value stat__value--accent">{ fmt.Sprintf("%.1f", *round.ScoreDiff) }</div>
+					</div>
+				}
+			</div>
+
+			if len(scores) > 0 {
+				<div class="table-wrapper">
+					<table class="scorecard">
+						<thead>
+							<tr>
+								<th>Loch</th>
+								for _, s := range scores {
+									<th class="text-center">{ strconv.Itoa(s.HoleNumber) }</th>
+								}
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td class="text-muted">Brutto</td>
+								for _, s := range scores {
+									<td class="text-center font-mono">{ strconv.Itoa(s.GrossScore) }</td>
+								}
+							</tr>
+							<tr>
+								<td class="text-muted">Angepasst</td>
+								for _, s := range scores {
+									<td class={ "text-center font-mono", adjustedClass(s) }>{ strconv.Itoa(s.AdjustedScore) }</td>
+								}
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			}
+		</div>
+	}
+}
+
+func adjustedClass(s model.HoleScore) string {
+	if s.AdjustedScore < s.GrossScore {
+		return "text-accent"
+	}
+	return ""
+}
+
+templ SimulateResult(sd, simHI float64, ok bool, currentHI float64) {
+	<div class="simulate-result">
+		<div class="simulate-sd">
+			<span class="simulate-label">Score Differential</span>
+			<span class="simulate-value">{ fmt.Sprintf("%.1f", sd) }</span>
+		</div>
+		if ok {
+			<div class="simulate-hi">
+				<span class="simulate-label">Hypothetischer HI</span>
+				<span class={ "simulate-value", simulateHIClass(simHI, currentHI) }>
+					{ fmt.Sprintf("%.1f", simHI) }
+				</span>
+				<span class="simulate-delta">
+					if simHI < currentHI {
+						▼ { fmt.Sprintf("%.1f", currentHI - simHI) }
+					} else if simHI > currentHI {
+						▲ { fmt.Sprintf("%.1f", simHI - currentHI) }
+					} else {
+						= unverändert
+					}
+				</span>
+			</div>
+		} else {
+			<p class="text-muted">Noch nicht genug Runden für HI-Berechnung.</p>
+		}
+	</div>
+}
+
+func simulateHIClass(simHI, currentHI float64) string {
+	if simHI < currentHI {
+		return "simulate-value--better"
+	}
+	if simHI > currentHI {
+		return "simulate-value--worse"
+	}
+	return ""
+}

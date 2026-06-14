@@ -1,0 +1,70 @@
+package pages
+
+import (
+	"fmt"
+	"github.com/cn3y/hcp-mgmt/internal/model"
+	"github.com/cn3y/hcp-mgmt/internal/templates/layout"
+)
+
+templ Dashboard(player *model.Player, hi *model.HandicapHistory, recent []model.Round) {
+	@layout.Base("Dashboard") {
+		<div class="dashboard">
+			if player == nil {
+				<div class="empty-state">
+					<p>Noch kein Spieler angelegt.</p>
+					<a href="/players/new" class="btn btn--primary">Spieler anlegen</a>
+				</div>
+			} else {
+				<section class="hcp-hero">
+					<div class="hcp-hero__label">Aktueller Handicap-Index</div>
+					if hi != nil {
+						<div class="hcp-hero__value">{ fmt.Sprintf("%.1f", hi.HandicapIndex) }</div>
+						<div class="hcp-hero__low">Low HI: { fmt.Sprintf("%.1f", hi.LowHcpIndex) }</div>
+					} else {
+						<div class="hcp-hero__value hcp-hero__value--none">–</div>
+						<div class="hcp-hero__low">Noch nicht genug Runden</div>
+					}
+					<div class="hcp-hero__name">{ player.Name }</div>
+				</section>
+
+				<section class="recent-rounds">
+					<div class="section-header">
+						<h2 class="section-title">Letzte Runden</h2>
+						<a href="/rounds/new" class="btn btn--sm btn--primary">+ Neue Runde</a>
+					</div>
+					if len(recent) == 0 {
+						<p class="empty-hint">Noch keine Runden eingetragen.</p>
+					} else {
+						<div class="round-cards">
+							for _, r := range recent {
+								@RoundCard(r)
+							}
+						</div>
+					}
+				</section>
+			}
+		</div>
+	}
+}
+
+templ RoundCard(r model.Round) {
+	<a href={ templ.SafeURL(fmt.Sprintf("/rounds/%d", r.ID)) } class={ "round-card", roundCardClass(r.Type) }>
+		<div class="round-card__date">{ r.Date.Format("02.01.2006") }</div>
+		<div class="round-card__course">{ r.CourseName } · { r.TeeName }</div>
+		<div class="round-card__meta">
+			<span class="round-card__holes">{ fmt.Sprintf("%d Loch", r.HolesPlayed) }</span>
+			if r.Type == model.RoundTypeHCP && r.ScoreDiff != nil {
+				<span class="round-card__diff">SD { fmt.Sprintf("%.1f", *r.ScoreDiff) }</span>
+			} else {
+				<span class="round-card__training">Training</span>
+			}
+		</div>
+	</a>
+}
+
+func roundCardClass(t model.RoundType) string {
+	if t == model.RoundTypeTraining {
+		return "round-card--training"
+	}
+	return ""
+}

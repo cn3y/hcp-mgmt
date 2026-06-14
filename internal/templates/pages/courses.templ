@@ -1,0 +1,201 @@
+package pages
+
+import (
+	"fmt"
+	"strconv"
+	"github.com/cn3y/hcp-mgmt/internal/model"
+	"github.com/cn3y/hcp-mgmt/internal/templates/layout"
+)
+
+templ CourseList(courses []model.Course) {
+	@layout.Base("Plätze") {
+		<div class="page">
+			<div class="page-header">
+				<h1 class="page-title">Golfplätze</h1>
+				<a href="/courses/new" class="btn btn--primary">+ Hinzufügen</a>
+			</div>
+			if len(courses) == 0 {
+				<p class="empty-hint">Noch keine Plätze angelegt.</p>
+			} else {
+				<ul class="list">
+					for _, c := range courses {
+						<li class="list-item">
+							<a href={ templ.SafeURL(fmt.Sprintf("/courses/%d", c.ID)) } class="list-link">
+								<span class="list-title">{ c.Name }</span>
+								if c.Location != "" {
+									<span class="list-subtitle text-muted">{ c.Location }</span>
+								}
+							</a>
+						</li>
+					}
+				</ul>
+			}
+		</div>
+	}
+}
+
+templ CourseForm(course model.Course, errMsg string) {
+	@layout.Base("Platz anlegen") {
+		<div class="page page--narrow">
+			<h1 class="page-title">Platz anlegen</h1>
+			if errMsg != "" {
+				<div class="alert alert--error">{ errMsg }</div>
+			}
+			<form method="POST" action="/courses" class="form">
+				<div class="form-group">
+					<label class="form-label" for="name">Name des Platzes</label>
+					<input class="form-input" type="text" id="name" name="name" value={ course.Name } required autofocus/>
+				</div>
+				<div class="form-group">
+					<label class="form-label" for="location">Ort (optional)</label>
+					<input class="form-input" type="text" id="location" name="location" value={ course.Location }/>
+				</div>
+				<div class="form-actions">
+					<a href="/courses" class="btn btn--ghost">Abbrechen</a>
+					<button type="submit" class="btn btn--primary">Anlegen &amp; Abschläge hinzufügen</button>
+				</div>
+			</form>
+		</div>
+	}
+}
+
+templ CourseDetail(course *model.Course, tees []model.Tee, holesByTee map[int64][]model.Hole) {
+	@layout.Base(course.Name) {
+		<div class="page">
+			<div class="page-header">
+				<h1 class="page-title">{ course.Name }</h1>
+				if course.Location != "" {
+					<p class="text-muted">{ course.Location }</p>
+				}
+			</div>
+
+			for _, t := range tees {
+				<section class="tee-section">
+					<div class="tee-header">
+						<div class="tee-badge tee-badge--{ t.Name }">{ t.Name }</div>
+						<span class="tee-gender">{ t.Gender }</span>
+						<span class="tee-meta">CR { fmt.Sprintf("%.1f", t.CourseRating) } · Slope { strconv.Itoa(t.SlopeRating) } · Par { strconv.Itoa(t.Par) }</span>
+						<a href={ templ.SafeURL(fmt.Sprintf("/courses/%d/tees/%d/holes", course.ID, t.ID)) } class="btn btn--sm btn--ghost">Löcher bearbeiten</a>
+					</div>
+					if holes, ok := holesByTee[t.ID]; ok && len(holes) > 0 {
+						@HoleTable(holes)
+					} else {
+						<p class="empty-hint">
+							<a href={ templ.SafeURL(fmt.Sprintf("/courses/%d/tees/%d/holes", course.ID, t.ID)) }>Löcher eintragen →</a>
+						</p>
+					}
+				</section>
+			}
+
+			<section class="add-tee">
+				<h2 class="section-title">Abschlag hinzufügen</h2>
+				<form method="POST" action={ templ.SafeURL(fmt.Sprintf("/courses/%d/tees", course.ID)) } class="form form--inline">
+					<input class="form-input" type="text" name="name" placeholder="Name (z.B. Gelb)" required/>
+					<select class="form-select" name="gender">
+						<option value="M">Herren</option>
+						<option value="F">Damen</option>
+					</select>
+					<input class="form-input form-input--sm" type="number" name="course_rating" placeholder="CR (z.B. 72.1)" step="0.1" min="50" max="80" required/>
+					<input class="form-input form-input--sm" type="number" name="slope_rating" placeholder="Slope (z.B. 125)" min="55" max="155" required/>
+					<input class="form-input form-input--sm" type="number" name="par" placeholder="Par (z.B. 72)" min="60" max="76" required/>
+					<button type="submit" class="btn btn--primary">Abschlag anlegen</button>
+				</form>
+			</section>
+		</div>
+	}
+}
+
+templ HoleTable(holes []model.Hole) {
+	<div class="table-wrapper">
+		<table class="scorecard scorecard--holes">
+			<thead>
+				<tr>
+					<th>Loch</th>
+					for _, h := range holes {
+						<th class="text-center">{ strconv.Itoa(h.Number) }</th>
+					}
+				</tr>
+			</thead>
+			<tbody>
+				<tr>
+					<td class="text-muted">Par</td>
+					for _, h := range holes {
+						<td class="text-center">{ strconv.Itoa(h.Par) }</td>
+					}
+				</tr>
+				<tr>
+					<td class="text-muted">SI</td>
+					for _, h := range holes {
+						<td class="text-center">{ strconv.Itoa(h.StrokeIndex) }</td>
+					}
+				</tr>
+			</tbody>
+		</table>
+	</div>
+}
+
+templ HolesForm(courseID int64, tee *model.Tee, existing []model.Hole) {
+	@layout.Base("Löcher eintragen") {
+		<div class="page">
+			<h1 class="page-title">Löcher – { tee.Name }</h1>
+			<p class="text-muted">Par gesamt: { strconv.Itoa(tee.Par) } · SI = Stroke Index (1–18, einmalig)</p>
+
+			<form method="POST" action={ templ.SafeURL(fmt.Sprintf("/courses/%d/tees/%d/holes", courseID, tee.ID)) } class="form">
+				<div class="table-wrapper">
+					<table class="scorecard scorecard--input">
+						<thead>
+							<tr>
+								<th>Loch</th>
+								for i := 1; i <= 18; i++ {
+									<th class="text-center">{ strconv.Itoa(i) }</th>
+								}
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td class="text-muted">Par</td>
+								for i := 1; i <= 18; i++ {
+									<td>
+										<input class="scorecard-input" type="number" name={ fmt.Sprintf("par_%d", i) }
+											value={ existingPar(existing, i) } min="3" max="5" required/>
+									</td>
+								}
+							</tr>
+							<tr>
+								<td class="text-muted">SI</td>
+								for i := 1; i <= 18; i++ {
+									<td>
+										<input class="scorecard-input" type="number" name={ fmt.Sprintf("si_%d", i) }
+											value={ existingSI(existing, i) } min="1" max="18" required/>
+									</td>
+								}
+							</tr>
+						</tbody>
+					</table>
+				</div>
+				<div class="form-actions">
+					<a href={ templ.SafeURL(fmt.Sprintf("/courses/%d", courseID)) } class="btn btn--ghost">Abbrechen</a>
+					<button type="submit" class="btn btn--primary">Speichern</button>
+				</div>
+			</form>
+		</div>
+	}
+}
+
+func existingPar(holes []model.Hole, number int) string {
+	for _, h := range holes {
+		if h.Number == number {
+			return strconv.Itoa(h.Par)
+		}
+	}
+	return "4"
+}
+
+func existingSI(holes []model.Hole, number int) string {
+	for _, h := range holes {
+		if h.Number == number {
+			return strconv.Itoa(h.StrokeIndex)
+		}
+	}
+	return ""
+}

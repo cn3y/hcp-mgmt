@@ -1,0 +1,72 @@
+package db
+
+import (
+	"database/sql"
+	"embed"
+	"fmt"
+	"os"
+
+	"github.com/jmoiron/sqlx"
+	"github.com/pressly/goose/v3"
+	_ "github.com/jackc/pgx/v5/stdlib"
+	_ "modernc.org/sqlite"
+)
+
+//go:embed migrations/*.sql
+var migrationsFS embed.FS
+
+func Open() (*sqlx.DB, error) {
+	driver := os.Getenv("DB_DRIVER")
+	if driver == "" {
+		driver = "sqlite"
+	}
+
+	var (
+		rawDB       *sql.DB
+		err         error
+		gooseDialect string
+		driverName  string
+	)
+
+	switch driver {
+	case "sqlite":
+		dsn := os.Getenv("DATABASE_URL")
+		if dsn == "" {
+			dsn = "./data/hcp.db"
+		}
+		if err := os.MkdirAll("./data", 0755); err != nil {
+			return nil, fmt.Errorf("create data dir: %w", err)
+		}
+		driverName = "sqlite"
+		gooseDialect = "sqlite3"
+		rawDB, err = sql.Open(driverName, dsn)
+	case "postgres":
+		dsn := os.Getenv("DATABASE_URL")
+		if dsn == "" {
+			return nil, fmt.Errorf("DATABASE_URL required for postgres driver")
+		}
+		driverName = "pgx"
+		gooseDialect = "postgres"
+		rawDB, err = sql.Open(driverName, dsn)
+	default:
+		return nil, fmt.Errorf("unknown DB_DRIVER %q: use 'sqlite' or 'postgres'", driver)
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("open db: %w", err)
+	}
+
+	if err := rawDB.Ping(); err != nil {
+		return nil, fmt.Errorf("ping db: %w", err)
+	}
+
+	goose.SetBaseFS(migrationsFS)
+	if err := goose.SetDialect(gooseDialect); err != nil {
+		return nil, fmt.Errorf("set goose dialect: %w", err)
+	}
+	if err := goose.Up(rawDB, "migrations"); err != nil {
+		return nil, fmt.Errorf("run migrations: %w", err)
+	}
+
+	return sqlx.NewDb(rawDB, driverName), nil
+}

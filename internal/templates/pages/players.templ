@@ -1,0 +1,90 @@
+package pages
+
+import (
+	"fmt"
+	"github.com/cn3y/hcp-mgmt/internal/model"
+	"github.com/cn3y/hcp-mgmt/internal/templates/layout"
+)
+
+templ PlayerList(players []model.Player) {
+	@layout.Base("Spieler") {
+		<div class="page">
+			<div class="page-header">
+				<h1 class="page-title">Spieler</h1>
+				<a href="/players/new" class="btn btn--primary">+ Hinzufügen</a>
+			</div>
+			if len(players) == 0 {
+				<p class="empty-hint">Noch keine Spieler angelegt.</p>
+			} else {
+				<ul class="list">
+					for _, p := range players {
+						<li class="list-item">
+							<a href={ templ.SafeURL(fmt.Sprintf("/players/%d", p.ID)) } class="list-link">
+								{ p.Name }
+							</a>
+						</li>
+					}
+				</ul>
+			}
+		</div>
+	}
+}
+
+templ PlayerForm(player model.Player, errMsg string) {
+	@layout.Base("Spieler anlegen") {
+		<div class="page page--narrow">
+			<h1 class="page-title">Spieler anlegen</h1>
+			if errMsg != "" {
+				<div class="alert alert--error">{ errMsg }</div>
+			}
+			<form method="POST" action="/players" class="form">
+				<div class="form-group">
+					<label class="form-label" for="name">Name</label>
+					<input class="form-input" type="text" id="name" name="name" value={ player.Name } required autofocus/>
+				</div>
+				<div class="form-actions">
+					<a href="/players" class="btn btn--ghost">Abbrechen</a>
+					<button type="submit" class="btn btn--primary">Speichern</button>
+				</div>
+			</form>
+		</div>
+	}
+}
+
+templ PlayerDetail(player *model.Player, history []model.HandicapHistory) {
+	@layout.Base(player.Name) {
+		<div class="page">
+			<div class="page-header">
+				<h1 class="page-title">{ player.Name }</h1>
+			</div>
+
+			if len(history) == 0 {
+				<p class="empty-hint">Noch kein Handicap-Index berechnet.</p>
+			} else {
+				<section class="hcp-history">
+					<h2 class="section-title">Handicap-Verlauf</h2>
+					<div class="table-wrapper">
+						<table class="scorecard">
+							<thead>
+								<tr>
+									<th>Datum</th>
+									<th class="text-right">HI</th>
+									<th class="text-right">Low HI</th>
+								</tr>
+							</thead>
+							<tbody>
+								for _, h := range history {
+									<tr>
+										<td>{ h.CalculatedAt.Format("02.01.2006") }</td>
+										<td class="text-right font-mono">{ fmt.Sprintf("%.1f", h.HandicapIndex) }</td>
+										<td class="text-right font-mono text-muted">{ fmt.Sprintf("%.1f", h.LowHcpIndex) }</td>
+									</tr>
+								}
+							</tbody>
+						</table>
+					</div>
+				</section>
+			}
+		</div>
+	}
+}

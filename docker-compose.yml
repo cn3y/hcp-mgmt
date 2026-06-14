@@ -1,0 +1,41 @@
+services:
+  hcp-mgmt:
+    build: .
+    ports:
+      - "8080:8080"
+    volumes:
+      - hcp-data:/data
+    environment:
+      - DB_DRIVER=sqlite
+      - DATABASE_URL=/data/hcp.db
+      - PORT=8080
+    restart: unless-stopped
+
+  # Optional: PostgreSQL variant
+  # Uncomment and set DB_DRIVER=postgres to use PostgreSQL instead.
+  #
+  # hcp-mgmt-pg:
+  #   build: .
+  #   ports:
+  #     - "8080:8080"
+  #   environment:
+  #     - DB_DRIVER=postgres
+  #     - DATABASE_URL=postgres://hcp:hcp@postgres:5432/hcp?sslmode=disable
+  #     - PORT=8080
+  #   depends_on:
+  #     - postgres
+  #   restart: unless-stopped
+  #
+  # postgres:
+  #   image: postgres:16-alpine
+  #   environment:
+  #     - POSTGRES_USER=hcp
+  #     - POSTGRES_PASSWORD=hcp
+  #     - POSTGRES_DB=hcp
+  #   volumes:
+  #     - pg-data:/var/lib/postgresql/data
+  #   restart: unless-stopped
+
+volumes:
+  hcp-data:
+  # pg-data:
