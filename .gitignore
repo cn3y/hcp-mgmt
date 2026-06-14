@@ -5,9 +5,6 @@ data/
 # Generated templ files
 internal/templates/**/*_templ.go
 
-# Go
-go.sum
-
 # Editor
 .DS_Store
 .idea/
