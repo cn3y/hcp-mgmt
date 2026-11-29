@@ -13,19 +13,23 @@ COPY . .
 
 # Generate templ files then build
 RUN templ generate ./internal/templates/... && \
-    CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /hcp-mgmt ./cmd/server
+    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /hcp-mgmt ./cmd/server
 
 # ─── Runtime stage ────────────────────────────────────────────────
 FROM alpine:3.23
 
-RUN apk add --no-cache ca-certificates tzdata
+RUN apk add --no-cache ca-certificates tzdata && \
+    addgroup -S -g 10001 app && \
+    adduser -S -D -H -u 10001 -G app app && \
+    mkdir -p /data && chown app:app /data
 
 WORKDIR /app
 
 COPY --from=builder /hcp-mgmt ./hcp-mgmt
 COPY static ./static
 
-RUN mkdir -p /data
+# Run unprivileged; only /data is writable for the app user.
+USER app
 
 ENV DB_DRIVER=sqlite
 ENV DATABASE_URL=/data/hcp.db

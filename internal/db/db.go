@@ -5,10 +5,12 @@ import (
 	"embed"
 	"fmt"
 	"os"
+	"path/filepath"
+	"strings"
 
+	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/jmoiron/sqlx"
 	"github.com/pressly/goose/v3"
-	_ "github.com/jackc/pgx/v5/stdlib"
 	_ "modernc.org/sqlite"
 )
 
@@ -22,24 +24,24 @@ func Open() (*sqlx.DB, error) {
 	}
 
 	var (
-		rawDB       *sql.DB
-		err         error
+		rawDB        *sql.DB
+		err          error
 		gooseDialect string
-		driverName  string
+		driverName   string
 	)
 
 	switch driver {
 	case "sqlite":
-		dsn := os.Getenv("DATABASE_URL")
-		if dsn == "" {
-			dsn = "./data/hcp.db"
+		path := os.Getenv("DATABASE_URL")
+		if path == "" {
+			path = "./data/hcp.db"
 		}
-		if err := os.MkdirAll("./data", 0755); err != nil {
+		if err := os.MkdirAll(filepath.Dir(sqlitePath(path)), 0o750); err != nil {
 			return nil, fmt.Errorf("create data dir: %w", err)
 		}
 		driverName = "sqlite"
 		gooseDialect = "sqlite3"
-		rawDB, err = sql.Open(driverName, dsn)
+		rawDB, err = sql.Open(driverName, sqliteDSN(path))
 	case "postgres":
 		dsn := os.Getenv("DATABASE_URL")
 		if dsn == "" {
@@ -69,4 +71,30 @@ func Open() (*sqlx.DB, error) {
 	}
 
 	return sqlx.NewDb(rawDB, driverName), nil
+}
+
+// sqlitePragmas are applied to every pooled connection. SQLite does not
+// enforce foreign keys unless asked to; busy_timeout avoids immediate
+// "database is locked" errors under concurrent requests.
+var sqlitePragmas = []string{
+	"_pragma=foreign_keys(1)",
+	"_pragma=busy_timeout(5000)",
+}
+
+// sqliteDSN appends the default pragmas to a SQLite path or DSN.
+func sqliteDSN(path string) string {
+	sep := "?"
+	if strings.Contains(path, "?") {
+		sep = "&"
+	}
+	return path + sep + strings.Join(sqlitePragmas, "&")
+}
+
+// sqlitePath strips an optional "file:" prefix and query string from a DSN.
+func sqlitePath(dsn string) string {
+	dsn = strings.TrimPrefix(dsn, "file:")
+	if i := strings.IndexByte(dsn, '?'); i >= 0 {
+		dsn = dsn[:i]
+	}
+	return dsn
 }

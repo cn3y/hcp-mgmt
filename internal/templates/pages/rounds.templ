@@ -138,12 +138,10 @@ templ RoundForm(players []model.Player, courses []model.Course, tees []model.Tee
 					<label class="form-label">Gespielte Löcher</label>
 					<div class="radio-group">
 						<label class="radio-label">
-							<input type="radio" name="holes_played" value="18" checked
-								hx-on:change="buildScoreInputs(18)"/> 18 Löcher
+							<input type="radio" name="holes_played" value="18" checked/> 18 Löcher
 						</label>
 						<label class="radio-label">
-							<input type="radio" name="holes_played" value="9"
-								hx-on:change="buildScoreInputs(9)"/> 9 Löcher
+							<input type="radio" name="holes_played" value="9"/> 9 Löcher
 						</label>
 					</div>
 				</div>
@@ -158,22 +156,6 @@ templ RoundForm(players []model.Player, courses []model.Course, tees []model.Tee
 				</div>
 			</form>
 		</div>
-		<script>
-			function buildScoreInputs(count) {
-				const grid = document.getElementById('score-inputs');
-				let html = '<div class="score-grid">';
-				for (let i = 1; i <= count; i++) {
-					html += `<div class="score-cell">
-						<label class="score-label">L${i}</label>
-						<input class="score-input" type="number" name="hole_${i}" min="1" max="15" required/>
-					</div>`;
-				}
-				html += '</div>';
-				grid.innerHTML = html;
-			}
-			// Init with 18
-			document.addEventListener('DOMContentLoaded', function() { buildScoreInputs(18); });
-		</script>
 	}
 }
 

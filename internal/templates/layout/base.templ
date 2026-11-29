@@ -7,14 +7,10 @@ templ Base(title string) {
 		<meta charset="UTF-8"/>
 		<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 		<title>{ title } – Golf HCP</title>
+		<meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"includeIndicatorStyles":false,"selfRequestsOnly":true}'/>
 		<link rel="stylesheet" href="/static/css/theme.css"/>
+		<script src="/static/js/app.js"></script>
 		<script src="/static/js/htmx.min.js" defer></script>
-		<script>
-			(function() {
-				const saved = localStorage.getItem('theme') || 'light';
-				document.documentElement.setAttribute('data-theme', saved);
-			})();
-		</script>
 	</head>
 	<body>
 		<header class="app-header">
@@ -22,7 +18,7 @@ templ Base(title string) {
 				<span class="logo-flag">⛳</span>
 				<span class="logo-text">Golf HCP</span>
 			</a>
-			<button class="theme-toggle" onclick="toggleTheme()" aria-label="Theme wechseln">
+			<button type="button" class="theme-toggle" id="theme-toggle" aria-label="Theme wechseln">
 				<span class="theme-icon-light">☀</span>
 				<span class="theme-icon-dark">◑</span>
 			</button>
@@ -55,25 +51,6 @@ templ Base(title string) {
 			</a>
 		</nav>
 
-		<script>
-			function toggleTheme() {
-				const html = document.documentElement;
-				const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-				html.setAttribute('data-theme', next);
-				localStorage.setItem('theme', next);
-			}
-
-			// Mark active nav item
-			document.addEventListener('DOMContentLoaded', function() {
-				const path = window.location.pathname;
-				document.querySelectorAll('.nav-item').forEach(function(el) {
-					const href = el.getAttribute('href');
-					if (href === '/' ? path === '/' : path.startsWith(href)) {
-						el.classList.add('nav-item--active');
-					}
-				});
-			});
-		</script>
 	</body>
 	</html>
 }
