@@ -14,7 +14,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-//go:embed migrations/*.sql
+//go:embed migrations/sqlite/*.sql migrations/postgres/*.sql
 var migrationsFS embed.FS
 
 func Open() (*sqlx.DB, error) {
@@ -28,6 +28,7 @@ func Open() (*sqlx.DB, error) {
 		err          error
 		gooseDialect string
 		driverName   string
+		migrations   string
 	)
 
 	switch driver {
@@ -41,6 +42,7 @@ func Open() (*sqlx.DB, error) {
 		}
 		driverName = "sqlite"
 		gooseDialect = "sqlite3"
+		migrations = "migrations/sqlite"
 		rawDB, err = sql.Open(driverName, sqliteDSN(path))
 	case "postgres":
 		dsn := os.Getenv("DATABASE_URL")
@@ -49,6 +51,7 @@ func Open() (*sqlx.DB, error) {
 		}
 		driverName = "pgx"
 		gooseDialect = "postgres"
+		migrations = "migrations/postgres"
 		rawDB, err = sql.Open(driverName, dsn)
 	default:
 		return nil, fmt.Errorf("unknown DB_DRIVER %q: use 'sqlite' or 'postgres'", driver)
@@ -66,7 +69,7 @@ func Open() (*sqlx.DB, error) {
 	if err := goose.SetDialect(gooseDialect); err != nil {
 		return nil, fmt.Errorf("set goose dialect: %w", err)
 	}
-	if err := goose.Up(rawDB, "migrations"); err != nil {
+	if err := goose.Up(rawDB, migrations); err != nil {
 		return nil, fmt.Errorf("run migrations: %w", err)
 	}
 

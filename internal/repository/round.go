@@ -10,11 +10,11 @@ import (
 )
 
 type RoundRepository struct {
-	db *sqlx.DB
+	db queryer
 }
 
 func NewRoundRepository(db *sqlx.DB) *RoundRepository {
-	return &RoundRepository{db: db}
+	return &RoundRepository{db: queryer{db}}
 }
 
 func (r *RoundRepository) GetRecent(ctx context.Context, playerID int64, limit int) ([]model.Round, error) {
@@ -72,15 +72,11 @@ func (r *RoundRepository) GetByID(ctx context.Context, id int64) (*model.Round, 
 }
 
 func (r *RoundRepository) Create(ctx context.Context, round model.Round) (int64, error) {
-	res, err := r.db.ExecContext(ctx,
+	return r.db.insertID(ctx,
 		`INSERT INTO rounds (player_id, tee_id, date, type, holes_played, score_diff)
 		 VALUES (?, ?, ?, ?, ?, ?)`,
-		round.PlayerID, round.TeeID, round.Date, round.Type, round.HolesPlayed, round.ScoreDiff,
+		round.PlayerID, round.TeeID, round.Date, string(round.Type), round.HolesPlayed, round.ScoreDiff,
 	)
-	if err != nil {
-		return 0, err
-	}
-	return res.LastInsertId()
 }
 
 func (r *RoundRepository) SetScoreDiff(ctx context.Context, roundID int64, diff float64) error {

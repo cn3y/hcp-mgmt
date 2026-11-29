@@ -1,6 +1,5 @@
 -- +goose Up
--- Note: This migration targets SQLite. For PostgreSQL, change AUTOINCREMENT to
--- GENERATED ALWAYS AS IDENTITY and REAL to NUMERIC(5,1).
+-- SQLite schema. Keep in sync with ../postgres/001_initial.sql.
 
 CREATE TABLE players (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,

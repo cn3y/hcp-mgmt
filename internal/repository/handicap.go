@@ -12,11 +12,11 @@ import (
 )
 
 type HandicapRepository struct {
-	db *sqlx.DB
+	db queryer
 }
 
 func NewHandicapRepository(db *sqlx.DB) *HandicapRepository {
-	return &HandicapRepository{db: db}
+	return &HandicapRepository{db: queryer{db}}
 }
 
 func (r *HandicapRepository) GetCurrentHI(ctx context.Context, playerID int64) (*model.HandicapHistory, error) {
@@ -72,15 +72,11 @@ func (r *HandicapRepository) GetAllTimeLowHI(ctx context.Context, playerID int64
 }
 
 func (r *HandicapRepository) SaveHandicapHistory(ctx context.Context, h model.HandicapHistory) (*model.HandicapHistory, error) {
-	res, err := r.db.ExecContext(ctx,
+	id, err := r.db.insertID(ctx,
 		`INSERT INTO handicap_history (player_id, handicap_index, low_hcp_index, calculated_at)
 		 VALUES (?, ?, ?, ?)`,
 		h.PlayerID, h.HandicapIndex, h.LowHcpIndex, h.CalculatedAt,
 	)
-	if err != nil {
-		return nil, err
-	}
-	id, err := res.LastInsertId()
 	if err != nil {
 		return nil, err
 	}
@@ -92,7 +88,7 @@ func (r *HandicapRepository) SaveScoreDifferential(ctx context.Context, sd model
 	_, err := r.db.ExecContext(ctx,
 		`INSERT INTO score_differentials (round_id, player_id, value, is_hcp_relevant, calculated_at)
 		 VALUES (?, ?, ?, ?, ?)`,
-		sd.RoundID, sd.PlayerID, sd.Value, boolToInt(sd.IsHCPRelevant), sd.CalculatedAt,
+		sd.RoundID, sd.PlayerID, sd.Value, sd.IsHCPRelevant, sd.CalculatedAt,
 	)
 	return err
 }
@@ -104,17 +100,10 @@ func (r *HandicapRepository) GetRecentSDs(ctx context.Context, playerID int64, l
 	err := r.db.SelectContext(ctx, &sds,
 		`SELECT id, round_id, player_id, value, is_hcp_relevant, calculated_at
 		 FROM score_differentials
-		 WHERE player_id = ? AND is_hcp_relevant = 1 AND calculated_at >= ?
+		 WHERE player_id = ? AND is_hcp_relevant = ? AND calculated_at >= ?
 		 ORDER BY calculated_at DESC
 		 LIMIT ?`,
-		playerID, cutoff, limit,
+		playerID, true, cutoff, limit,
 	)
 	return sds, err
-}
-
-func boolToInt(b bool) int {
-	if b {
-		return 1
-	}
-	return 0
 }

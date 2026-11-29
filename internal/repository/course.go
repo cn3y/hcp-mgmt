@@ -9,11 +9,11 @@ import (
 )
 
 type CourseRepository struct {
-	db *sqlx.DB
+	db queryer
 }
 
 func NewCourseRepository(db *sqlx.DB) *CourseRepository {
-	return &CourseRepository{db: db}
+	return &CourseRepository{db: queryer{db}}
 }
 
 func (r *CourseRepository) GetAll(ctx context.Context) ([]model.Course, error) {
@@ -32,11 +32,7 @@ func (r *CourseRepository) GetByID(ctx context.Context, id int64) (*model.Course
 }
 
 func (r *CourseRepository) Create(ctx context.Context, name, location string) (*model.Course, error) {
-	res, err := r.db.ExecContext(ctx, `INSERT INTO courses (name, location) VALUES (?, ?)`, name, location)
-	if err != nil {
-		return nil, err
-	}
-	id, err := res.LastInsertId()
+	id, err := r.db.insertID(ctx, `INSERT INTO courses (name, location) VALUES (?, ?)`, name, location)
 	if err != nil {
 		return nil, err
 	}
@@ -64,14 +60,10 @@ func (r *CourseRepository) GetTeeByID(ctx context.Context, id int64) (*model.Tee
 }
 
 func (r *CourseRepository) CreateTee(ctx context.Context, t model.Tee) (*model.Tee, error) {
-	res, err := r.db.ExecContext(ctx,
+	id, err := r.db.insertID(ctx,
 		`INSERT INTO tees (course_id, name, gender, course_rating, slope_rating, par) VALUES (?, ?, ?, ?, ?, ?)`,
 		t.CourseID, t.Name, t.Gender, t.CourseRating, t.SlopeRating, t.Par,
 	)
-	if err != nil {
-		return nil, err
-	}
-	id, err := res.LastInsertId()
 	if err != nil {
 		return nil, err
 	}
