@@ -1,4 +1,6 @@
-.PHONY: build run dev generate clean
+.PHONY: build run dev generate clean test htmx
+
+HTMX_VERSION := 2.0.11
 
 generate:
 	templ generate ./internal/templates/...
@@ -19,3 +21,7 @@ clean:
 
 test:
 	go test ./...
+
+# Re-download vendored HTMX (static/js/htmx.min.js is committed)
+htmx:
+	curl -fsSL -o static/js/htmx.min.js https://unpkg.com/htmx.org@$(HTMX_VERSION)/dist/htmx.min.js

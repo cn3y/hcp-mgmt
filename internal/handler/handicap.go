@@ -9,10 +9,10 @@ import (
 )
 
 type HandicapHandler struct {
-	hcpSvc      *service.HandicapService
-	playerRepo  *repository.PlayerRepository
+	hcpSvc       *service.HandicapService
+	playerRepo   *repository.PlayerRepository
 	handicapRepo *repository.HandicapRepository
-	roundRepo   *repository.RoundRepository
+	roundRepo    *repository.RoundRepository
 }
 
 func NewHandicapHandler(hs *service.HandicapService, pr *repository.PlayerRepository, hr *repository.HandicapRepository, rr *repository.RoundRepository) *HandicapHandler {
@@ -22,7 +22,7 @@ func NewHandicapHandler(hs *service.HandicapService, pr *repository.PlayerReposi
 func (h *HandicapHandler) Dashboard(w http.ResponseWriter, r *http.Request) {
 	players, err := h.playerRepo.GetAll(r.Context())
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		serverError(w, r, err)
 		return
 	}
 

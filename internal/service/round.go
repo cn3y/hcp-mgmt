@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 
@@ -22,6 +24,12 @@ func NewRoundService(rr *repository.RoundRepository, cr *repository.CourseReposi
 func (s *RoundService) HcpSvc() *HandicapService { return s.hcpSvc }
 func (s *RoundService) RoundRepo() *repository.RoundRepository { return s.roundRepo }
 
+// InputError is a validation error whose message is safe to show to users.
+// Any other error returned by the service is internal and must not be exposed.
+type InputError struct{ Msg string }
+
+func (e *InputError) Error() string { return e.Msg }
+
 type CreateRoundInput struct {
 	PlayerID    int64
 	TeeID       int64
@@ -41,10 +49,13 @@ type RoundResult struct {
 
 func (s *RoundService) Create(ctx context.Context, input CreateRoundInput, currentHI float64) (*RoundResult, error) {
 	if len(input.GrossScores) != input.HolesPlayed {
-		return nil, fmt.Errorf("expected %d scores, got %d", input.HolesPlayed, len(input.GrossScores))
+		return nil, &InputError{fmt.Sprintf("Erwartet %d Scores, erhalten %d.", input.HolesPlayed, len(input.GrossScores))}
 	}
 
 	tee, err := s.courseRepo.GetTeeByID(ctx, input.TeeID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, &InputError{"Abschlag nicht gefunden."}
+	}
 	if err != nil {
 		return nil, fmt.Errorf("get tee: %w", err)
 	}
@@ -54,7 +65,7 @@ func (s *RoundService) Create(ctx context.Context, input CreateRoundInput, curre
 		return nil, fmt.Errorf("get holes: %w", err)
 	}
 	if len(holes) < input.HolesPlayed {
-		return nil, fmt.Errorf("tee has only %d holes defined, need %d", len(holes), input.HolesPlayed)
+		return nil, &InputError{fmt.Sprintf("Für diesen Abschlag sind erst %d Löcher erfasst, benötigt werden %d.", len(holes), input.HolesPlayed)}
 	}
 
 	courseHC := CourseHandicap(currentHI, tee.SlopeRating, tee.CourseRating, tee.Par)

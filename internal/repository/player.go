@@ -9,11 +9,11 @@ import (
 )
 
 type PlayerRepository struct {
-	db *sqlx.DB
+	db queryer
 }
 
 func NewPlayerRepository(db *sqlx.DB) *PlayerRepository {
-	return &PlayerRepository{db: db}
+	return &PlayerRepository{db: queryer{db}}
 }
 
 func (r *PlayerRepository) GetAll(ctx context.Context) ([]model.Player, error) {
@@ -32,11 +32,7 @@ func (r *PlayerRepository) GetByID(ctx context.Context, id int64) (*model.Player
 }
 
 func (r *PlayerRepository) Create(ctx context.Context, name string) (*model.Player, error) {
-	res, err := r.db.ExecContext(ctx, `INSERT INTO players (name) VALUES (?)`, name)
-	if err != nil {
-		return nil, err
-	}
-	id, err := res.LastInsertId()
+	id, err := r.db.insertID(ctx, `INSERT INTO players (name) VALUES (?)`, name)
 	if err != nil {
 		return nil, err
 	}

@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"log/slog"
 	"net/http"
 	"strconv"
 
@@ -12,7 +13,7 @@ import (
 )
 
 type PlayersHandler struct {
-	playerRepo  *repository.PlayerRepository
+	playerRepo   *repository.PlayerRepository
 	handicapRepo *repository.HandicapRepository
 }
 
@@ -23,7 +24,7 @@ func NewPlayersHandler(pr *repository.PlayerRepository, hr *repository.HandicapR
 func (h *PlayersHandler) List(w http.ResponseWriter, r *http.Request) {
 	players, err := h.playerRepo.GetAll(r.Context())
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		serverError(w, r, err)
 		return
 	}
 	pages.PlayerList(players).Render(r.Context(), w)
@@ -34,13 +35,16 @@ func (h *PlayersHandler) New(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *PlayersHandler) Create(w http.ResponseWriter, r *http.Request) {
-	name := r.FormValue("name")
-	if name == "" {
-		pages.PlayerForm(model.Player{}, "Name darf nicht leer sein.").Render(r.Context(), w)
+	name, msg := cleanName(r.FormValue("name"))
+	if msg != "" {
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		pages.PlayerForm(model.Player{}, msg).Render(r.Context(), w)
 		return
 	}
 	if _, err := h.playerRepo.Create(r.Context(), name); err != nil {
-		pages.PlayerForm(model.Player{Name: name}, err.Error()).Render(r.Context(), w)
+		slog.Error("create player failed", "err", err)
+		w.WriteHeader(http.StatusInternalServerError)
+		pages.PlayerForm(model.Player{Name: name}, "Der Spieler konnte nicht gespeichert werden.").Render(r.Context(), w)
 		return
 	}
 	http.Redirect(w, r, "/players", http.StatusSeeOther)
@@ -59,7 +63,7 @@ func (h *PlayersHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	}
 	history, err := h.handicapRepo.GetHistory(r.Context(), id)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		serverError(w, r, err)
 		return
 	}
 	pages.PlayerDetail(player, history).Render(r.Context(), w)

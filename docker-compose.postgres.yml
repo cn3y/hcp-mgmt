@@ -1,0 +1,36 @@
+# PostgreSQL variant.
+#
+#   POSTGRES_PASSWORD='choose-a-strong-password' docker compose -f docker-compose.postgres.yml up -d
+#
+# The database is only reachable inside the compose network (no published port).
+services:
+  hcp-mgmt:
+    image: ghcr.io/cn3y/hcp-mgmt:latest
+    ports:
+      - "8080:8080"
+    environment:
+      - DB_DRIVER=postgres
+      - DATABASE_URL=postgres://hcp:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/hcp?sslmode=disable
+      - PORT=8080
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      - POSTGRES_USER=hcp
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      - POSTGRES_DB=hcp
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hcp -d hcp"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  pg-data:

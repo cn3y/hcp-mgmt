@@ -1,0 +1,90 @@
+// App-wide JavaScript. Kept in a static file (no inline scripts or inline
+// event handlers) so the Content-Security-Policy can use script-src 'self'.
+//
+// Loaded synchronously in <head> so the saved theme is applied before the
+// first paint; everything touching the DOM waits for DOMContentLoaded.
+(function () {
+	'use strict';
+
+	function readTheme() {
+		try {
+			return localStorage.getItem('theme') === 'dark' ? 'dark' : 'light';
+		} catch (e) {
+			return 'light';
+		}
+	}
+
+	function saveTheme(theme) {
+		try {
+			localStorage.setItem('theme', theme);
+		} catch (e) {
+			// storage unavailable (private mode etc.) – theme just won't persist
+		}
+	}
+
+	document.documentElement.setAttribute('data-theme', readTheme());
+
+	function initThemeToggle() {
+		var btn = document.getElementById('theme-toggle');
+		if (!btn) return;
+		btn.addEventListener('click', function () {
+			var html = document.documentElement;
+			var next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+			html.setAttribute('data-theme', next);
+			saveTheme(next);
+		});
+	}
+
+	function markActiveNav() {
+		var path = window.location.pathname;
+		document.querySelectorAll('.nav-item').forEach(function (el) {
+			var href = el.getAttribute('href');
+			if (href === '/' ? path === '/' : path.startsWith(href)) {
+				el.classList.add('nav-item--active');
+			}
+		});
+	}
+
+	// Round form: rebuild the per-hole score inputs when 9/18 holes is chosen.
+	function buildScoreInputs(container, count) {
+		var grid = document.createElement('div');
+		grid.className = 'score-grid';
+		for (var i = 1; i <= count; i++) {
+			var cell = document.createElement('div');
+			cell.className = 'score-cell';
+
+			var label = document.createElement('label');
+			label.className = 'score-label';
+			label.textContent = 'L' + i;
+
+			var input = document.createElement('input');
+			input.className = 'score-input';
+			input.type = 'number';
+			input.name = 'hole_' + i;
+			input.min = '1';
+			input.max = '15';
+			input.required = true;
+
+			cell.appendChild(label);
+			cell.appendChild(input);
+			grid.appendChild(cell);
+		}
+		container.replaceChildren(grid);
+	}
+
+	function initRoundForm() {
+		var container = document.getElementById('score-inputs');
+		if (!container) return;
+		document.querySelectorAll('input[name="holes_played"]').forEach(function (radio) {
+			radio.addEventListener('change', function () {
+				buildScoreInputs(container, radio.value === '9' ? 9 : 18);
+			});
+		});
+	}
+
+	document.addEventListener('DOMContentLoaded', function () {
+		initThemeToggle();
+		markActiveNav();
+		initRoundForm();
+	});
+})();
