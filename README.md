@@ -54,7 +54,7 @@ DATABASE_URL=postgres://hcp:hcp@postgres:5432/hcp?sslmode=disable
 
 ## Local Development
 
-Requirements: Go 1.23+, [templ CLI](https://templ.guide/quick-start/installation)
+Requirements: Go 1.26+, [templ CLI](https://templ.guide/quick-start/installation)
 
 ```bash
 # Download HTMX
