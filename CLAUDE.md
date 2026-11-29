@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with th
 ```bash
 # Dependencies (run once after clone)
 go mod tidy
-# Download HTMX manually into static/js/htmx.min.js
+# HTMX is vendored (static/js/htmx.min.js, committed); update via HTMX_VERSION + `make htmx`
 
 # Code generation (required before build — templ compiles .templ → _templ.go)
 make generate

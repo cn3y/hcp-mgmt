@@ -57,8 +57,8 @@ DATABASE_URL=postgres://hcp:hcp@postgres:5432/hcp?sslmode=disable
 Requirements: Go 1.26+, [templ CLI](https://templ.guide/quick-start/installation)
 
 ```bash
-# Download HTMX
-curl -o static/js/htmx.min.js https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js
+# HTMX is vendored in static/js/htmx.min.js; to update, bump HTMX_VERSION in the Makefile and run:
+# make htmx
 
 # Dependencies
 go mod tidy
