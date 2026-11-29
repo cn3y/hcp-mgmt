@@ -41,6 +41,26 @@ func (h *RoundsHandler) New(w http.ResponseWriter, r *http.Request) {
 	pages.RoundForm(players, courses, nil, "").Render(r.Context(), w)
 }
 
+// Tees returns the tee dropdown fragment for the selected course (HTMX, GET /api/tees?course_id=…).
+// An empty or unknown course clears the dropdown.
+func (h *RoundsHandler) Tees(w http.ResponseWriter, r *http.Request) {
+	courseID, err := strconv.ParseInt(r.URL.Query().Get("course_id"), 10, 64)
+	if err != nil || courseID <= 0 {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	if _, err := h.courseRepo.GetByID(r.Context(), courseID); err != nil {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	tees, err := h.courseRepo.GetTeesByCourse(r.Context(), courseID)
+	if err != nil {
+		http.Error(w, "Abschläge konnten nicht geladen werden", http.StatusInternalServerError)
+		return
+	}
+	pages.TeeSelect(courseID, tees).Render(r.Context(), w)
+}
+
 func (h *RoundsHandler) Create(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)

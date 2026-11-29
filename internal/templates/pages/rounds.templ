@@ -131,16 +131,7 @@ templ RoundForm(players []model.Player, courses []model.Course, tees []model.Tee
 				</div>
 				<div id="tee-select-wrap">
 					if len(tees) > 0 {
-						<div class="form-group">
-							<label class="form-label">Abschlag</label>
-							<select class="form-select" name="tee_id" required>
-								for _, t := range tees {
-									<option value={ strconv.FormatInt(t.ID, 10) }>
-										{ t.Name } ({ t.Gender }) – CR { fmt.Sprintf("%.1f", t.CourseRating) } / Slope { strconv.Itoa(t.SlopeRating) }
-									</option>
-								}
-							</select>
-						</div>
+						@TeeSelect(0, tees)
 					}
 				</div>
 				<div class="form-group">
@@ -184,6 +175,29 @@ templ RoundForm(players []model.Player, courses []model.Course, tees []model.Tee
 			document.addEventListener('DOMContentLoaded', function() { buildScoreInputs(18); });
 		</script>
 	}
+}
+
+// TeeSelect renders the tee dropdown for the round form. It is also returned
+// by GET /api/tees when the course selection changes; courseID is used for
+// the "no tees yet" link to the course page.
+templ TeeSelect(courseID int64, tees []model.Tee) {
+	<div class="form-group">
+		<label class="form-label">Abschlag</label>
+		if len(tees) == 0 {
+			<div class="alert alert--error">
+				Für diesen Platz sind noch keine Abschläge angelegt.
+				<a href={ templ.SafeURL("/courses/" + strconv.FormatInt(courseID, 10)) }>Abschlag anlegen</a>
+			</div>
+		} else {
+			<select class="form-select" name="tee_id" required>
+				for _, t := range tees {
+					<option value={ strconv.FormatInt(t.ID, 10) }>
+						{ t.Name } ({ t.Gender }) – CR { fmt.Sprintf("%.1f", t.CourseRating) } / Slope { strconv.Itoa(t.SlopeRating) }
+					</option>
+				}
+			</select>
+		}
+	</div>
 }
 
 templ ScoreInputGrid(count int) {

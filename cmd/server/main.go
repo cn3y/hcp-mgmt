@@ -71,6 +71,8 @@ func main() {
 		r.Get("/{id}", roundHandler.Detail)
 	})
 
+	r.Get("/api/tees", roundHandler.Tees)
+
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8080"
