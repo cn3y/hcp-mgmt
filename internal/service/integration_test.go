@@ -155,17 +155,27 @@ func TestRoundLifecycle(t *testing.T) {
 				t.Fatalf("hole scores: n=%d err=%v", len(hs), err)
 			}
 
-			// Training round: simulated, nothing persisted as SD.
+			// Training round on the back nine: simulated, nothing persisted as SD.
 			scores := make([]int, 9)
 			for h := range scores {
 				scores[h] = 4
 			}
+			if _, err := roundSvc.Create(ctx, service.CreateRoundInput{
+				PlayerID: player.ID, TeeID: tee.ID, Date: time.Now(),
+				Type: model.RoundTypeTraining, HolesPlayed: 18, FirstHole: 10, GrossScores: make([]int, 18),
+			}, currentHI); err == nil {
+				t.Error("18-hole round starting at hole 10 accepted")
+			}
 			res, err := roundSvc.Create(ctx, service.CreateRoundInput{
 				PlayerID: player.ID, TeeID: tee.ID, Date: time.Now(),
-				Type: model.RoundTypeTraining, HolesPlayed: 9, GrossScores: scores,
+				Type: model.RoundTypeTraining, HolesPlayed: 9, FirstHole: 10, GrossScores: scores,
 			}, currentHI)
 			if err != nil {
 				t.Fatalf("training round: %v", err)
+			}
+			backScores, err := rounds.GetHoleScores(ctx, res.Round.ID)
+			if err != nil || len(backScores) != 9 || backScores[0].HoleNumber != 10 || backScores[8].HoleNumber != 18 {
+				t.Fatalf("back-nine hole scores = %+v (err %v), want holes 10–18", backScores, err)
 			}
 			if res.Round.ScoreDiff != nil {
 				t.Error("training round stored a score differential")

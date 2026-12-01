@@ -106,6 +106,7 @@ func (h *RoundsHandler) Create(w http.ResponseWriter, r *http.Request) {
 		Date:        date,
 		Type:        roundType,
 		HolesPlayed: form.HolesPlayed,
+		FirstHole:   form.FirstHole,
 		GrossScores: form.GrossScores,
 	}, currentHI)
 	if err != nil {
@@ -168,7 +169,8 @@ func (h *RoundsHandler) Simulate(w http.ResponseWriter, r *http.Request) {
 		serverError(w, r, err)
 		return
 	}
-	if len(holes) < form.HolesPlayed {
+	played := service.PlayedHoles(holes, form.FirstHole, form.HolesPlayed)
+	if played == nil {
 		http.Error(w, "Für diesen Abschlag sind nicht alle Löcher erfasst.", http.StatusUnprocessableEntity)
 		return
 	}
@@ -176,7 +178,7 @@ func (h *RoundsHandler) Simulate(w http.ResponseWriter, r *http.Request) {
 	courseHC := service.CourseHandicap(currentHI, tee.SlopeRating, tee.CourseRating, tee.Par)
 	totalAGS := 0
 	for i := 0; i < form.HolesPlayed; i++ {
-		totalAGS += service.AdjustedGrossScore(form.GrossScores[i], holes[i].Par, holes[i].StrokeIndex, courseHC)
+		totalAGS += service.AdjustedGrossScore(form.GrossScores[i], played[i].Par, played[i].StrokeIndex, courseHC)
 	}
 
 	cr := tee.CourseRating

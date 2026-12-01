@@ -31,6 +31,17 @@ func TestParseRoundForm(t *testing.T) {
 		}
 	}
 
+	for nine, first := range map[string]int{"": 1, "front": 1, "back": 10} {
+		v := validRound(9)
+		v.Set("nine", nine)
+		if f, msg := parseRoundForm(newForm(v)); msg != "" || f.FirstHole != first {
+			t.Errorf("nine=%q: msg=%q first=%d, want %d", nine, msg, f.FirstHole, first)
+		}
+	}
+	if f, _ := parseRoundForm(newForm(validRound(18))); f.FirstHole != 1 {
+		t.Errorf("18 holes: first=%d, want 1", f.FirstHole)
+	}
+
 	bad := map[string]func(url.Values){
 		"negative holes": func(v url.Values) { v.Set("holes_played", "-1") },
 		"huge holes":     func(v url.Values) { v.Set("holes_played", "2000000000") },
@@ -40,6 +51,7 @@ func TestParseRoundForm(t *testing.T) {
 		"score zero":     func(v url.Values) { v.Set("hole_3", "0") },
 		"score too high": func(v url.Values) { v.Set("hole_3", "16") },
 		"score missing":  func(v url.Values) { v.Del("hole_18") },
+		"bad nine":       func(v url.Values) { v.Set("holes_played", "9"); v.Set("nine", "middle") },
 	}
 	for name, mutate := range bad {
 		v := validRound(18)

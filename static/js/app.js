@@ -46,7 +46,8 @@
 	}
 
 	// Round form: rebuild the per-hole score inputs when 9/18 holes is chosen.
-	function buildScoreInputs(container, count) {
+	// Inputs are always named hole_1..hole_N; labels show the real hole number.
+	function buildScoreInputs(container, count, first) {
 		var grid = document.createElement('div');
 		grid.className = 'score-grid';
 		for (var i = 1; i <= count; i++) {
@@ -55,7 +56,7 @@
 
 			var label = document.createElement('label');
 			label.className = 'score-label';
-			label.textContent = 'L' + i;
+			label.textContent = 'L' + (first + i - 1);
 
 			var input = document.createElement('input');
 			input.className = 'score-input';
@@ -75,9 +76,30 @@
 	function initRoundForm() {
 		var container = document.getElementById('score-inputs');
 		if (!container) return;
+		var nineGroup = document.getElementById('nine-group');
+
+		function firstHole() {
+			var back = document.querySelector('input[name="nine"][value="back"]');
+			return back && back.checked ? 10 : 1;
+		}
+		function isNine() {
+			var nine = document.querySelector('input[name="holes_played"][value="9"]');
+			return nine && nine.checked;
+		}
+
 		document.querySelectorAll('input[name="holes_played"]').forEach(function (radio) {
 			radio.addEventListener('change', function () {
-				buildScoreInputs(container, radio.value === '9' ? 9 : 18);
+				if (nineGroup) nineGroup.hidden = !isNine();
+				buildScoreInputs(container, isNine() ? 9 : 18, isNine() ? firstHole() : 1);
+			});
+		});
+		// Switching front/back only relabels, so entered scores are kept.
+		document.querySelectorAll('input[name="nine"]').forEach(function (radio) {
+			radio.addEventListener('change', function () {
+				var first = firstHole();
+				container.querySelectorAll('.score-label').forEach(function (label, i) {
+					label.textContent = 'L' + (first + i);
+				});
 			});
 		});
 	}

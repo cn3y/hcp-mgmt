@@ -36,7 +36,26 @@ type CreateRoundInput struct {
 	Date        time.Time
 	Type        model.RoundType
 	HolesPlayed int
-	GrossScores []int // index 0 = hole 1
+	FirstHole   int   // 1 (default) or 10 for a back-nine round
+	GrossScores []int // index 0 = first hole played
+}
+
+// PlayedHoles returns the holes first..first+count-1 in order, or nil if one
+// of them is not recorded for the tee yet.
+func PlayedHoles(holes []model.Hole, first, count int) []model.Hole {
+	byNumber := make(map[int]model.Hole, len(holes))
+	for _, h := range holes {
+		byNumber[h.Number] = h
+	}
+	played := make([]model.Hole, count)
+	for i := range played {
+		h, ok := byNumber[first+i]
+		if !ok {
+			return nil
+		}
+		played[i] = h
+	}
+	return played
 }
 
 type RoundResult struct {
@@ -51,6 +70,13 @@ func (s *RoundService) Create(ctx context.Context, input CreateRoundInput, curre
 	if len(input.GrossScores) != input.HolesPlayed {
 		return nil, &InputError{fmt.Sprintf("Erwartet %d Scores, erhalten %d.", input.HolesPlayed, len(input.GrossScores))}
 	}
+	first := input.FirstHole
+	if first == 0 {
+		first = 1
+	}
+	if first != 1 && !(first == 10 && input.HolesPlayed == 9) {
+		return nil, &InputError{"Bei 9 Löchern bitte Front 9 oder Back 9 wählen."}
+	}
 
 	tee, err := s.courseRepo.GetTeeByID(ctx, input.TeeID)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -64,8 +90,9 @@ func (s *RoundService) Create(ctx context.Context, input CreateRoundInput, curre
 	if err != nil {
 		return nil, fmt.Errorf("get holes: %w", err)
 	}
-	if len(holes) < input.HolesPlayed {
-		return nil, &InputError{fmt.Sprintf("Für diesen Abschlag sind erst %d Löcher erfasst, benötigt werden %d.", len(holes), input.HolesPlayed)}
+	played := PlayedHoles(holes, first, input.HolesPlayed)
+	if played == nil {
+		return nil, &InputError{fmt.Sprintf("Für diesen Abschlag sind noch nicht alle Löcher %d–%d erfasst.", first, first+input.HolesPlayed-1)}
 	}
 
 	courseHC := CourseHandicap(currentHI, tee.SlopeRating, tee.CourseRating, tee.Par)
@@ -74,7 +101,7 @@ func (s *RoundService) Create(ctx context.Context, input CreateRoundInput, curre
 	holeScoreModels := make([]model.HoleScore, input.HolesPlayed)
 	totalAGS := 0
 	for i := 0; i < input.HolesPlayed; i++ {
-		h := holes[i]
+		h := played[i]
 		adj := AdjustedGrossScore(input.GrossScores[i], h.Par, h.StrokeIndex, courseHC)
 		holeScoreModels[i] = model.HoleScore{
 			HoleNumber:    h.Number,
