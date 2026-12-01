@@ -145,6 +145,17 @@ templ RoundForm(players []model.Player, courses []model.Course, tees []model.Tee
 						</label>
 					</div>
 				</div>
+				<div class="form-group" id="nine-group" hidden>
+					<label class="form-label">Welche 9 Löcher?</label>
+					<div class="radio-group">
+						<label class="radio-label">
+							<input type="radio" name="nine" value="front" checked/> Front 9 (1–9)
+						</label>
+						<label class="radio-label">
+							<input type="radio" name="nine" value="back"/> Back 9 (10–18)
+						</label>
+					</div>
+				</div>
 
 				<div id="score-inputs">
 					@ScoreInputGrid(18)

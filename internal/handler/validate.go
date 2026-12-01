@@ -22,6 +22,7 @@ type roundForm struct {
 	PlayerID    int64
 	TeeID       int64
 	HolesPlayed int
+	FirstHole   int // 1, or 10 for a back-nine round
 	GrossScores []int
 }
 
@@ -42,12 +43,22 @@ func parseRoundForm(r *http.Request) (roundForm, string) {
 	if err != nil || (f.HolesPlayed != 9 && f.HolesPlayed != 18) {
 		return f, "Es können nur 9 oder 18 Löcher eingetragen werden."
 	}
+	f.FirstHole = 1
+	if f.HolesPlayed == 9 {
+		switch r.FormValue("nine") {
+		case "", "front":
+		case "back":
+			f.FirstHole = 10
+		default:
+			return f, "Bitte Front 9 oder Back 9 wählen."
+		}
+	}
 
 	f.GrossScores = make([]int, f.HolesPlayed)
 	for i := 1; i <= f.HolesPlayed; i++ {
 		v, err := strconv.Atoi(r.FormValue("hole_" + strconv.Itoa(i)))
 		if err != nil || v < minHoleGross || v > maxHoleGross {
-			return f, fmt.Sprintf("Loch %d: Score muss zwischen %d und %d liegen.", i, minHoleGross, maxHoleGross)
+			return f, fmt.Sprintf("Loch %d: Score muss zwischen %d und %d liegen.", f.FirstHole+i-1, minHoleGross, maxHoleGross)
 		}
 		f.GrossScores[i-1] = v
 	}
