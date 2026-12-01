@@ -18,6 +18,7 @@ type HandicapRepo interface {
 	SaveScoreDifferential(ctx context.Context, sd model.ScoreDifferential) error
 	SaveHandicapHistory(ctx context.Context, h model.HandicapHistory) (*model.HandicapHistory, error)
 	GetHistory(ctx context.Context, playerID int64) ([]model.HandicapHistory, error)
+	ClearPlayer(ctx context.Context, playerID int64) error
 }
 
 type HandicapService struct {
@@ -257,7 +258,35 @@ func Apply265Brake(hi float64, allTimeLow float64, hasAllTimeLow bool) float64 {
 // newSD is the score differential for the new round.
 // hiAtTimeOfPlay is the player's HI when the round was played (for ESR check).
 func (s *HandicapService) Calculate(ctx context.Context, playerID, roundID int64, newSD, hiAtTimeOfPlay float64) (*model.HandicapHistory, error) {
-	now := time.Now()
+	return s.calculateAt(ctx, playerID, roundID, newSD, hiAtTimeOfPlay, time.Now())
+}
+
+// Rebuild discards a player's score differentials and handicap history and
+// replays the given HCP rounds (oldest first) as if they had been entered in
+// date order, timestamping each entry with the round date. The stored score
+// differential of each round is reused.
+func (s *HandicapService) Rebuild(ctx context.Context, playerID int64, rounds []model.Round) error {
+	if err := s.repo.ClearPlayer(ctx, playerID); err != nil {
+		return err
+	}
+	hi := 54.0
+	for _, r := range rounds {
+		if r.ScoreDiff == nil {
+			continue
+		}
+		h, err := s.calculateAt(ctx, playerID, r.ID, *r.ScoreDiff, hi, r.Date)
+		if err != nil {
+			return err
+		}
+		if h != nil {
+			hi = h.HandicapIndex
+		}
+	}
+	return nil
+}
+
+// calculateAt is Calculate with an explicit timestamp for the new entries.
+func (s *HandicapService) calculateAt(ctx context.Context, playerID, roundID int64, newSD, hiAtTimeOfPlay float64, now time.Time) (*model.HandicapHistory, error) {
 
 	if err := s.repo.SaveScoreDifferential(ctx, model.ScoreDifferential{
 		RoundID:       roundID,

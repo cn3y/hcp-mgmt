@@ -100,10 +100,22 @@
 		});
 	}
 
+	// Forms with data-confirm ask before submitting (delete actions).
+	function initConfirmForms() {
+		document.querySelectorAll('form[data-confirm]').forEach(function (form) {
+			form.addEventListener('submit', function (e) {
+				if (!window.confirm(form.getAttribute('data-confirm'))) {
+					e.preventDefault();
+				}
+			});
+		});
+	}
+
 	document.addEventListener('DOMContentLoaded', function () {
 		initThemeToggle();
 		markActiveNav();
 		initRoundForm();
 		initParSums();
+		initConfirmForms();
 	});
 })();

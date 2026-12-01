@@ -93,3 +93,20 @@ func (r *CourseRepository) UpsertHoles(ctx context.Context, holes []model.Hole) 
 	}
 	return nil
 }
+
+// CountRounds returns how many rounds were played on any tee of the course.
+func (r *CourseRepository) CountRounds(ctx context.Context, courseID int64) (int, error) {
+	var n int
+	err := r.db.GetContext(ctx, &n,
+		`SELECT COUNT(*) FROM rounds r JOIN tees t ON t.id = r.tee_id WHERE t.course_id = ?`,
+		courseID,
+	)
+	return n, err
+}
+
+// Delete removes a course; its tees and holes are removed via ON DELETE CASCADE.
+// Fails with a foreign key error if rounds still reference one of its tees.
+func (r *CourseRepository) Delete(ctx context.Context, id int64) error {
+	_, err := r.db.ExecContext(ctx, `DELETE FROM courses WHERE id = ?`, id)
+	return err
+}

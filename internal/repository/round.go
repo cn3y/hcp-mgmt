@@ -124,3 +124,31 @@ func (r *RoundRepository) GetHCPRelevantSince(ctx context.Context, playerID int6
 	)
 	return rounds, err
 }
+
+// GetHCPRoundsChronological returns all HCP rounds of a player with a score
+// differential, oldest first (same-day rounds in entry order).
+func (r *RoundRepository) GetHCPRoundsChronological(ctx context.Context, playerID int64) ([]model.Round, error) {
+	var rounds []model.Round
+	err := r.db.SelectContext(ctx, &rounds, `
+		SELECT r.id, r.player_id, r.tee_id, r.date, r.type, r.holes_played, r.score_diff, r.created_at,
+		       p.name AS player_name, c.name AS course_name, t.name AS tee_name,
+		       t.course_rating, t.slope_rating, t.par
+		FROM rounds r
+		JOIN players p ON p.id = r.player_id
+		JOIN tees t ON t.id = r.tee_id
+		JOIN courses c ON c.id = t.course_id
+		WHERE r.player_id = ? AND r.type = 'hcp' AND r.score_diff IS NOT NULL
+		ORDER BY r.date, r.id`,
+		playerID,
+	)
+	return rounds, err
+}
+
+// Delete removes a round together with its hole scores and score differential.
+func (r *RoundRepository) Delete(ctx context.Context, id int64) error {
+	if _, err := r.db.ExecContext(ctx, `DELETE FROM score_differentials WHERE round_id = ?`, id); err != nil {
+		return err
+	}
+	_, err := r.db.ExecContext(ctx, `DELETE FROM rounds WHERE id = ?`, id)
+	return err
+}

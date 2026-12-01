@@ -23,7 +23,7 @@ func (r *HandicapRepository) GetCurrentHI(ctx context.Context, playerID int64) (
 	var h model.HandicapHistory
 	err := r.db.GetContext(ctx, &h,
 		`SELECT id, player_id, handicap_index, low_hcp_index, calculated_at
-		 FROM handicap_history WHERE player_id = ? ORDER BY calculated_at DESC LIMIT 1`,
+		 FROM handicap_history WHERE player_id = ? ORDER BY calculated_at DESC, id DESC LIMIT 1`,
 		playerID,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -39,7 +39,7 @@ func (r *HandicapRepository) GetHistory(ctx context.Context, playerID int64) ([]
 	var history []model.HandicapHistory
 	err := r.db.SelectContext(ctx, &history,
 		`SELECT id, player_id, handicap_index, low_hcp_index, calculated_at
-		 FROM handicap_history WHERE player_id = ? ORDER BY calculated_at DESC`,
+		 FROM handicap_history WHERE player_id = ? ORDER BY calculated_at DESC, id DESC`,
 		playerID,
 	)
 	return history, err
@@ -101,9 +101,18 @@ func (r *HandicapRepository) GetRecentSDs(ctx context.Context, playerID int64, l
 		`SELECT id, round_id, player_id, value, is_hcp_relevant, calculated_at
 		 FROM score_differentials
 		 WHERE player_id = ? AND is_hcp_relevant = ? AND calculated_at >= ?
-		 ORDER BY calculated_at DESC
+		 ORDER BY calculated_at DESC, id DESC
 		 LIMIT ?`,
 		playerID, true, cutoff, limit,
 	)
 	return sds, err
+}
+
+// ClearPlayer deletes all score differentials and handicap history of a player.
+func (r *HandicapRepository) ClearPlayer(ctx context.Context, playerID int64) error {
+	if _, err := r.db.ExecContext(ctx, `DELETE FROM score_differentials WHERE player_id = ?`, playerID); err != nil {
+		return err
+	}
+	_, err := r.db.ExecContext(ctx, `DELETE FROM handicap_history WHERE player_id = ?`, playerID)
+	return err
 }

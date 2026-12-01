@@ -173,6 +173,79 @@ func TestRoundLifecycle(t *testing.T) {
 			if sds, _ := hcpRepo.GetRecentSDs(ctx, player.ID, 20); len(sds) != 3 {
 				t.Errorf("training round changed SD count to %d", len(sds))
 			}
+
+			// Deleting a training round leaves the handicap untouched.
+			if _, err := roundSvc.Delete(ctx, res.Round.ID); err != nil {
+				t.Fatalf("delete training round: %v", err)
+			}
+			if sds, _ := hcpRepo.GetRecentSDs(ctx, player.ID, 20); len(sds) != 3 {
+				t.Errorf("deleting training round changed SD count to %d", len(sds))
+			}
+
+			// A much better 4th round lowers the HI; deleting it must restore
+			// the history exactly as if it had never been entered.
+			best := make([]int, 18)
+			for h := range best {
+				best[h] = 4
+			}
+			res, err = roundSvc.Create(ctx, service.CreateRoundInput{
+				PlayerID: player.ID, TeeID: tee.ID,
+				Date: time.Date(2026, 10, 10, 0, 0, 0, 0, time.UTC),
+				Type: model.RoundTypeHCP, HolesPlayed: 18, GrossScores: best,
+			}, currentHI)
+			if err != nil {
+				t.Fatalf("4th round: %v", err)
+			}
+			if res.NewHI == nil || *res.NewHI >= hi.HandicapIndex {
+				t.Fatalf("4th round did not lower HI: %v (was %v)", res.NewHI, hi.HandicapIndex)
+			}
+			if n, err := courses.CountRounds(ctx, course.ID); err != nil || n != 4 {
+				t.Fatalf("count rounds: n=%d err=%v", n, err)
+			}
+			if _, err := roundSvc.Delete(ctx, res.Round.ID); err != nil {
+				t.Fatalf("delete 4th round: %v", err)
+			}
+			rebuilt, err := hcpRepo.GetCurrentHI(ctx, player.ID)
+			if err != nil || rebuilt == nil || rebuilt.HandicapIndex != hi.HandicapIndex {
+				t.Fatalf("rebuilt HI = %v (err %v), want %v", rebuilt, err, hi.HandicapIndex)
+			}
+			history, _ := hcpRepo.GetHistory(ctx, player.ID)
+			if len(history) != 1 || history[0].CalculatedAt.Day() != 3 {
+				t.Errorf("rebuilt history = %+v, want one entry dated with round 3", history)
+			}
+
+			// With only two HCP rounds left there is no Handicap Index.
+			all, _ = rounds.GetAll(ctx, player.ID)
+			if _, err := roundSvc.Delete(ctx, all[0].ID); err != nil {
+				t.Fatalf("delete round: %v", err)
+			}
+			if cur, _ := hcpRepo.GetCurrentHI(ctx, player.ID); cur != nil {
+				t.Errorf("HI %v left after dropping below 3 rounds", cur.HandicapIndex)
+			}
+			if sds, _ := hcpRepo.GetRecentSDs(ctx, player.ID, 20); len(sds) != 2 {
+				t.Errorf("SDs after delete = %d, want 2", len(sds))
+			}
+
+			// Courses with rounds cannot be deleted; without rounds the
+			// tees and holes go with the course.
+			if err := courses.Delete(ctx, course.ID); err == nil {
+				t.Fatal("course with rounds deleted")
+			}
+			all, _ = rounds.GetAll(ctx, player.ID)
+			for _, rd := range all {
+				if _, err := roundSvc.Delete(ctx, rd.ID); err != nil {
+					t.Fatalf("delete round %d: %v", rd.ID, err)
+				}
+			}
+			if err := courses.Delete(ctx, course.ID); err != nil {
+				t.Fatalf("delete course: %v", err)
+			}
+			if tees, _ := courses.GetTeesByCourse(ctx, course.ID); len(tees) != 0 {
+				t.Errorf("%d tees left after course delete", len(tees))
+			}
+			if holes, _ := courses.GetHolesByTee(ctx, tee.ID); len(holes) != 0 {
+				t.Errorf("%d holes left after course delete", len(holes))
+			}
 		})
 	}
 }

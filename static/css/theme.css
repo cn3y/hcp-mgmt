@@ -416,6 +416,19 @@ a:hover { color: var(--primary-hover); }
 
 .btn--sm { padding: 5px 10px; font-size: 0.8rem; border-radius: 6px; }
 
+.btn--danger {
+  background: transparent;
+  color: var(--worse);
+  border: 1px solid var(--worse);
+}
+.btn--danger:hover { background: var(--worse); color: white; }
+
+.danger-zone {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
 /* ─── Badges ─────────────────────────────────────────────────────── */
 
 .badge {

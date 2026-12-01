@@ -84,7 +84,44 @@ func (h *CoursesHandler) Detail(w http.ResponseWriter, r *http.Request) {
 		}
 		holesByTee[t.ID] = holes
 	}
-	pages.CourseDetail(course, tees, holesByTee).Render(r.Context(), w)
+	roundCount, err := h.courseRepo.CountRounds(r.Context(), id)
+	if err != nil {
+		serverError(w, r, err)
+		return
+	}
+	pages.CourseDetail(course, tees, holesByTee, roundCount).Render(r.Context(), w)
+}
+
+// Delete removes a course with its tees and holes. Courses with rounds are
+// kept, because those rounds count towards the players' handicaps.
+func (h *CoursesHandler) Delete(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if _, err := h.courseRepo.GetByID(r.Context(), id); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			http.NotFound(w, r)
+		} else {
+			serverError(w, r, err)
+		}
+		return
+	}
+	n, err := h.courseRepo.CountRounds(r.Context(), id)
+	if err != nil {
+		serverError(w, r, err)
+		return
+	}
+	if n > 0 {
+		http.Error(w, "Der Platz kann nicht gelöscht werden, solange Runden darauf erfasst sind.", http.StatusConflict)
+		return
+	}
+	if err := h.courseRepo.Delete(r.Context(), id); err != nil {
+		serverError(w, r, err)
+		return
+	}
+	http.Redirect(w, r, "/courses", http.StatusSeeOther)
 }
 
 // teeOfCourse loads the tee from the URL and makes sure it belongs to the
