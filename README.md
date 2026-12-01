@@ -66,7 +66,7 @@ The schema is created automatically on startup.
 
 ## Local Development
 
-Requirements: Go 1.26+, [templ CLI](https://templ.guide/quick-start/installation) (same version as in `go.mod`)
+Requirements: Go 1.27+, [templ CLI](https://templ.guide/quick-start/installation) (same version as in `go.mod`)
 
 ```bash
 # One-time: install the templ CLI and make sure $(go env GOPATH)/bin is on your PATH

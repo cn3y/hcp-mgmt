@@ -1,5 +1,5 @@
 # ─── Build stage ──────────────────────────────────────────────────
-FROM golang:1.26-alpine AS builder
+FROM golang:1.27-alpine AS builder
 
 # templ CLI for code generation
 RUN go install github.com/a-h/templ/cmd/templ@v0.3.1118
@@ -16,7 +16,7 @@ RUN templ generate ./internal/templates/... && \
     CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /hcp-mgmt ./cmd/server
 
 # ─── Runtime stage ────────────────────────────────────────────────
-FROM alpine:3.23
+FROM alpine:3.24
 
 RUN apk add --no-cache ca-certificates tzdata && \
     addgroup -S -g 10001 app && \
