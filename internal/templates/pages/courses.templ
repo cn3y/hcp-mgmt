@@ -59,7 +59,7 @@ templ CourseForm(course model.Course, errMsg string) {
 	}
 }
 
-templ CourseDetail(course *model.Course, tees []model.Tee, holesByTee map[int64][]model.Hole) {
+templ CourseDetail(course *model.Course, tees []model.Tee, holesByTee map[int64][]model.Hole, roundCount int) {
 	@layout.Base(course.Name) {
 		<div class="page">
 			<div class="page-header">
@@ -100,6 +100,19 @@ templ CourseDetail(course *model.Course, tees []model.Tee, holesByTee map[int64]
 					<input class="form-input form-input--sm" type="number" name="par" placeholder="Par (z.B. 72)" min="60" max="76" required/>
 					<button type="submit" class="btn btn--primary">Abschlag anlegen</button>
 				</form>
+			</section>
+
+			<section class="danger-zone">
+				if roundCount > 0 {
+					<p class="text-muted">
+						Löschen nicht möglich: Auf diesem Platz { roundsLabel(roundCount) } erfasst. Lösche zuerst diese Runden.
+					</p>
+				} else {
+					<form method="POST" action={ templ.SafeURL(fmt.Sprintf("/courses/%d/delete", course.ID)) }
+						data-confirm="Platz mit allen Abschlägen und Löchern endgültig löschen?">
+						<button type="submit" class="btn btn--sm btn--danger">Platz löschen</button>
+					</form>
+				}
 			</section>
 		</div>
 	}
@@ -242,4 +255,11 @@ func sumPar(holes []model.Hole) int {
 		total += h.Par
 	}
 	return total
+}
+
+func roundsLabel(n int) string {
+	if n == 1 {
+		return "ist 1 Runde"
+	}
+	return fmt.Sprintf("sind %d Runden", n)
 }

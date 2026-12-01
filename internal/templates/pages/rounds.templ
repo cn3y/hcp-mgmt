@@ -257,8 +257,22 @@ templ RoundDetail(round *model.Round, scores []model.HoleScore) {
 					</table>
 				</div>
 			}
+
+			<section class="danger-zone">
+				<form method="POST" action={ templ.SafeURL(fmt.Sprintf("/rounds/%d/delete", round.ID)) }
+					data-confirm={ deleteRoundConfirm(round) }>
+					<button type="submit" class="btn btn--sm btn--danger">Runde löschen</button>
+				</form>
+			</section>
 		</div>
 	}
+}
+
+func deleteRoundConfirm(round *model.Round) string {
+	if round.Type == model.RoundTypeHCP {
+		return "HCP-Runde endgültig löschen? Das Handicap wird danach aus den übrigen Runden neu berechnet."
+	}
+	return "Trainingsrunde endgültig löschen?"
 }
 
 func adjustedClass(s model.HoleScore) string {

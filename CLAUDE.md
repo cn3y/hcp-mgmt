@@ -40,7 +40,7 @@ make clean
 - `internal/model/` — pure data structs with `db:""` tags, no business logic
 - `internal/repository/` — all SQL queries via `sqlx`; one file per entity. Write portable SQL with `?` placeholders (rebound per driver by `queryer` in `db.go`); get new IDs via `r.db.insertID` (`RETURNING id`), never `LastInsertId` (unsupported by pgx)
 - `internal/service/handicap.go` — all DGV/WHS calculation logic (pure functions + HandicapService)
-- `internal/service/round.go` — orchestrates round creation: adjusts scores, calculates SD, triggers HCP recalculation
+- `internal/service/round.go` — orchestrates round creation: adjusts scores, calculates SD, triggers HCP recalculation; `Delete` removes a round and, for HCP rounds, calls `HandicapService.Rebuild`, which clears the player's SDs/history and replays all remaining HCP rounds in date order
 - `internal/handler/` — HTTP handlers; call services, render templ components
   - `validate.go` — all form parsing/validation (returns user-facing German messages)
   - `security.go` — security headers/CSP, static file server (no directory listing), `serverError`

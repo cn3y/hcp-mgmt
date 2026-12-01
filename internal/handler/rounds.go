@@ -196,3 +196,21 @@ func (h *RoundsHandler) Simulate(w http.ResponseWriter, r *http.Request) {
 
 	pages.SimulateResult(sd, simHI, ok, currentHI).Render(r.Context(), w)
 }
+
+func (h *RoundsHandler) Delete(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	round, err := h.roundSvc.Delete(r.Context(), id)
+	if errors.Is(err, sql.ErrNoRows) {
+		http.NotFound(w, r)
+		return
+	}
+	if err != nil {
+		serverError(w, r, err)
+		return
+	}
+	http.Redirect(w, r, "/rounds?player_id="+strconv.FormatInt(round.PlayerID, 10), http.StatusSeeOther)
+}

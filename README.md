@@ -18,6 +18,7 @@ A web-based golf handicap manager following DGV/WHS rules.
 - **Rounds** with gross score per hole, 9 or 18 holes
 - Mark rounds as **HCP-relevant** or **training round** with "what if" simulation
 - **Handicap history** as a time series
+- **Delete** courses (only without rounds) and rounds; deleting an HCP round rebuilds the handicap history from the remaining rounds
 - Light/dark theme, mobile-first
 
 ## Tech Stack

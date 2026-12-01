@@ -65,6 +65,7 @@ func main() {
 		r.Get("/new", courseHandler.New)
 		r.Post("/", courseHandler.Create)
 		r.Get("/{id}", courseHandler.Detail)
+		r.Post("/{id}/delete", courseHandler.Delete)
 		r.Post("/{id}/tees", courseHandler.CreateTee)
 		r.Get("/{id}/tees/{teeID}/holes", courseHandler.HolesForm)
 		r.Post("/{id}/tees/{teeID}/holes", courseHandler.CreateHoles)
@@ -76,6 +77,7 @@ func main() {
 		r.Post("/", roundHandler.Create)
 		r.Post("/simulate", roundHandler.Simulate)
 		r.Get("/{id}", roundHandler.Detail)
+		r.Post("/{id}/delete", roundHandler.Delete)
 	})
 
 	r.Get("/api/tees", roundHandler.Tees)

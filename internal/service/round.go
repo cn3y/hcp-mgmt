@@ -156,3 +156,27 @@ func (s *RoundService) Create(ctx context.Context, input CreateRoundInput, curre
 
 	return result, nil
 }
+
+// Delete removes a round. Deleting an HCP round rebuilds the player's
+// handicap history from the remaining HCP rounds. Returns sql.ErrNoRows
+// (wrapped) if the round does not exist.
+func (s *RoundService) Delete(ctx context.Context, id int64) (*model.Round, error) {
+	round, err := s.roundRepo.GetByID(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("get round: %w", err)
+	}
+	if err := s.roundRepo.Delete(ctx, id); err != nil {
+		return nil, fmt.Errorf("delete round: %w", err)
+	}
+	if round.Type != model.RoundTypeHCP {
+		return round, nil
+	}
+	rounds, err := s.roundRepo.GetHCPRoundsChronological(ctx, round.PlayerID)
+	if err != nil {
+		return nil, fmt.Errorf("get hcp rounds: %w", err)
+	}
+	if err := s.hcpSvc.Rebuild(ctx, round.PlayerID, rounds); err != nil {
+		return nil, fmt.Errorf("rebuild handicap: %w", err)
+	}
+	return round, nil
+}
