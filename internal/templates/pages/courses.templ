@@ -106,32 +106,69 @@ templ CourseDetail(course *model.Course, tees []model.Tee, holesByTee map[int64]
 }
 
 templ HoleTable(holes []model.Hole) {
-	<div class="table-wrapper">
-		<table class="scorecard scorecard--holes">
-			<thead>
-				<tr>
-					<th>Loch</th>
-					for _, h := range holes {
-						<th class="text-center">{ strconv.Itoa(h.Number) }</th>
+	<div class="hole-columns">
+		for _, half := range splitNines(holes) {
+			<table class="scorecard scorecard--holes">
+				<thead>
+					<tr>
+						<th class="text-center">Loch</th>
+						<th class="text-center">Par</th>
+						<th class="text-center">SI</th>
+					</tr>
+				</thead>
+				<tbody>
+					for _, h := range half {
+						<tr>
+							<td class="text-center text-muted">{ strconv.Itoa(h.Number) }</td>
+							<td class="text-center">{ strconv.Itoa(h.Par) }</td>
+							<td class="text-center">{ strconv.Itoa(h.StrokeIndex) }</td>
+						</tr>
 					}
-				</tr>
-			</thead>
-			<tbody>
-				<tr>
-					<td class="text-muted">Par</td>
-					for _, h := range holes {
-						<td class="text-center">{ strconv.Itoa(h.Par) }</td>
-					}
-				</tr>
-				<tr>
-					<td class="text-muted">SI</td>
-					for _, h := range holes {
-						<td class="text-center">{ strconv.Itoa(h.StrokeIndex) }</td>
-					}
-				</tr>
-			</tbody>
-		</table>
+				</tbody>
+				<tfoot>
+					<tr>
+						<td class="text-center text-muted">Σ</td>
+						<td class="text-center">{ strconv.Itoa(sumPar(half)) }</td>
+						<td></td>
+					</tr>
+				</tfoot>
+			</table>
+		}
 	</div>
+}
+
+templ holeInputColumn(existing []model.Hole, from, to int) {
+	<table class="scorecard scorecard--input">
+		<thead>
+			<tr>
+				<th class="text-center">Loch</th>
+				<th class="text-center">Par</th>
+				<th class="text-center">SI</th>
+			</tr>
+		</thead>
+		<tbody>
+			for i := from; i <= to; i++ {
+				<tr>
+					<td class="text-center text-muted">{ strconv.Itoa(i) }</td>
+					<td class="text-center">
+						<input class="scorecard-input" type="number" name={ fmt.Sprintf("par_%d", i) } aria-label={ fmt.Sprintf("Par Loch %d", i) }
+							value={ existingPar(existing, i) } min="3" max="5" required/>
+					</td>
+					<td class="text-center">
+						<input class="scorecard-input" type="number" name={ fmt.Sprintf("si_%d", i) } aria-label={ fmt.Sprintf("SI Loch %d", i) }
+							value={ existingSI(existing, i) } min="1" max="18" required/>
+					</td>
+				</tr>
+			}
+		</tbody>
+		<tfoot>
+			<tr>
+				<td class="text-center text-muted">Σ</td>
+				<td class="text-center" data-par-sum>{ strconv.Itoa(existingParSum(existing, from, to)) }</td>
+				<td></td>
+			</tr>
+		</tfoot>
+	</table>
 }
 
 templ HolesForm(courseID int64, tee *model.Tee, existing []model.Hole) {
@@ -141,37 +178,9 @@ templ HolesForm(courseID int64, tee *model.Tee, existing []model.Hole) {
 			<p class="text-muted">Par gesamt: { strconv.Itoa(tee.Par) } · SI = Stroke Index (1–18, einmalig)</p>
 
 			<form method="POST" action={ templ.SafeURL(fmt.Sprintf("/courses/%d/tees/%d/holes", courseID, tee.ID)) } class="form">
-				<div class="table-wrapper">
-					<table class="scorecard scorecard--input">
-						<thead>
-							<tr>
-								<th>Loch</th>
-								for i := 1; i <= 18; i++ {
-									<th class="text-center">{ strconv.Itoa(i) }</th>
-								}
-							</tr>
-						</thead>
-						<tbody>
-							<tr>
-								<td class="text-muted">Par</td>
-								for i := 1; i <= 18; i++ {
-									<td>
-										<input class="scorecard-input" type="number" name={ fmt.Sprintf("par_%d", i) }
-											value={ existingPar(existing, i) } min="3" max="5" required/>
-									</td>
-								}
-							</tr>
-							<tr>
-								<td class="text-muted">SI</td>
-								for i := 1; i <= 18; i++ {
-									<td>
-										<input class="scorecard-input" type="number" name={ fmt.Sprintf("si_%d", i) }
-											value={ existingSI(existing, i) } min="1" max="18" required/>
-									</td>
-								}
-							</tr>
-						</tbody>
-					</table>
+				<div class="hole-columns">
+					@holeInputColumn(existing, 1, 9)
+					@holeInputColumn(existing, 10, 18)
 				</div>
 				<div class="form-actions">
 					<a href={ templ.SafeURL(fmt.Sprintf("/courses/%d", courseID)) } class="btn btn--ghost">Abbrechen</a>
@@ -191,6 +200,15 @@ func existingPar(holes []model.Hole, number int) string {
 	return "4"
 }
 
+func existingParSum(holes []model.Hole, from, to int) int {
+	total := 0
+	for i := from; i <= to; i++ {
+		par, _ := strconv.Atoi(existingPar(holes, i))
+		total += par
+	}
+	return total
+}
+
 func existingSI(holes []model.Hole, number int) string {
 	for _, h := range holes {
 		if h.Number == number {
@@ -198,4 +216,30 @@ func existingSI(holes []model.Hole, number int) string {
 		}
 	}
 	return ""
+}
+
+func splitNines(holes []model.Hole) [][]model.Hole {
+	var front, back []model.Hole
+	for _, h := range holes {
+		if h.Number <= 9 {
+			front = append(front, h)
+		} else {
+			back = append(back, h)
+		}
+	}
+	var halves [][]model.Hole
+	for _, half := range [][]model.Hole{front, back} {
+		if len(half) > 0 {
+			halves = append(halves, half)
+		}
+	}
+	return halves
+}
+
+func sumPar(holes []model.Hole) int {
+	total := 0
+	for _, h := range holes {
+		total += h.Par
+	}
+	return total
 }
