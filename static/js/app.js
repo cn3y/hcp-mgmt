@@ -82,9 +82,28 @@
 		});
 	}
 
+	// Holes form: keep the par subtotal of each nine in sync with the inputs.
+	function initParSums() {
+		document.querySelectorAll('[data-par-sum]').forEach(function (out) {
+			var table = out.closest('table');
+			var inputs = table.querySelectorAll('input[name^="par_"]');
+			function update() {
+				var total = 0;
+				inputs.forEach(function (input) {
+					total += parseInt(input.value, 10) || 0;
+				});
+				out.textContent = total;
+			}
+			inputs.forEach(function (input) {
+				input.addEventListener('input', update);
+			});
+		});
+	}
+
 	document.addEventListener('DOMContentLoaded', function () {
 		initThemeToggle();
 		markActiveNav();
 		initRoundForm();
+		initParSums();
 	});
 })();

@@ -283,6 +283,29 @@ a:hover { color: var(--primary-hover); }
   border-color: transparent;
 }
 
+/* Holes 1–9 and 10–18 side by side, one row per hole */
+.hole-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  max-width: 560px;
+  margin: 16px 0;
+}
+
+.hole-columns .scorecard th,
+.hole-columns .scorecard td { padding: 4px 6px; }
+.hole-columns .scorecard th { text-align: center; }
+
+.hole-columns .scorecard tfoot td {
+  border-top: 2px solid var(--border);
+  border-bottom: none;
+  font-weight: 600;
+}
+
+@media (max-width: 340px) {
+  .hole-columns { grid-template-columns: 1fr; }
+}
+
 .row--training td { color: var(--text-muted); background: var(--training-bg); }
 
 /* ─── Score grid (round form) ────────────────────────────────────── */
